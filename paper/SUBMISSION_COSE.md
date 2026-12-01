@@ -68,7 +68,7 @@ Note: items 3, 4, 6 and 7 modify the IEEE template. If the paper goes back to an
 
 ## Still to do
 
-- [ ] Commit today's paper changes to git (not done yet).
+- [x] Commit today's paper changes to git: commit 03c54c5 on `main`, pushed 8 Nov 2026.
 - [x] Check that the GitHub repo is **public** and that the tag `v1.0-paper` (cited in the paper) exists. Both confirmed on 8 Nov 2026 via the GitHub API. Note: the tag predates the two figures' code (`gap_units`, restyled `late_blocks`); at revision, cite a new tag that includes them.
 - [ ] Do **not** submit this paper anywhere else (e.g. NOMS 2027, deadline 9 Nov 2026) while it is under review at Computers & Security: that is a dual submission. The SSRN preprint is allowed.
 - [ ] Forward the confirmation email to Ahmad Kamran Malik.

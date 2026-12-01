@@ -25,3 +25,11 @@ paper/*.bbl
 paper/*.blg
 paper/build.out
 paper/bibtex.out
+paper/*.fdb_latexmk
+paper/*.fls
+paper/*.spl
+# local pre-edit backups (history is in git)
+paper/backup_*/
+# private submission notes (kept locally)
+paper/COVER_LETTER_COSE_resubmission.txt
+paper/REWRITE_COSE_LOG.md

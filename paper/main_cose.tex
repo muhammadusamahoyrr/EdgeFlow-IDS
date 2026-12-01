@@ -1,0 +1,72 @@
+% Journal version for Computers & Security (Elsevier, elsarticle).
+% The sections are shared with main.tex (IEEE conference layout of the first submission).
+\documentclass[preprint,12pt,3p]{elsarticle}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\setlength{\emergencystretch}{2em}
+% Do not break names such as IoT-23, CIC-IoT2023 or DDoS-SYN at their hyphen.
+\exhyphenpenalty=10000
+\hyphenation{NFStream}
+\usepackage{lineno}
+\graphicspath{{../docs/figures/}}
+
+\journal{Computers \& Security}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{What Benchmark Scores Hide: Auditing a Flow-Based IoT Intrusion Detector from Labels to Live Blocking}
+
+\author[cs]{Muhammad Usama\corref{cor1}}
+\ead{sp23-bcs-069@isbstudent.comsats.edu.pk}
+\author[cs]{Ahmad Kamran Malik}
+\ead{ahmad.kamran@comsats.edu.pk}
+\cortext[cor1]{Corresponding author.}
+\address[cs]{Department of Computer Science, COMSATS University Islamabad, Islamabad, Pakistan}
+
+\begin{abstract}
+\input{sections/abstract}
+\end{abstract}
+
+\begin{keyword}
+intrusion detection \sep Internet of Things \sep evaluation methodology \sep dataset labeling \sep flow export \sep CIC-IoT2023
+\end{keyword}
+
+\end{frontmatter}
+
+\linenumbers
+
+\input{sections/intro}
+\input{sections/related}
+\input{sections/setup}
+\input{sections/labels}
+\input{sections/splits}
+\input{sections/live}
+\input{sections/response}
+\input{sections/discussion}
+
+\section*{CRediT authorship contribution statement}
+% Same roles as entered in the first submission (COSE-D-26-07156); confirm with the co-author.
+\textbf{Muhammad Usama:} Conceptualization, Data curation, Formal analysis, Investigation, Methodology, Software, Validation, Visualization, Writing -- original draft, Writing -- review \& editing. \textbf{Ahmad Kamran Malik:} Supervision, Writing -- review \& editing.
+
+\section*{Declaration of competing interest}
+The authors declare that they have no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
+
+\section*{Funding}
+This research did not receive any specific grant from funding agencies in the public, commercial, or not-for-profit sectors.
+
+\section*{Declaration of generative AI and AI-assisted technologies in the manuscript preparation process}
+During the preparation of this work, the authors used Claude (Anthropic) to help write the experiment code and to draft and edit the text. After using this tool, the authors reviewed and edited the content as needed; the first author directed the work and checked the experiments and their outputs. Both authors take full responsibility for the content of the published article.
+
+\bibliographystyle{elsarticle-num}
+\bibliography{refs}
+
+\end{document}

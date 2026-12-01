@@ -1,0 +1,5 @@
+Six of nine CIC-IoT2023 attack captures are over 90% background traffic
+On CIC-IoT2023, file-name labels make three models flag 69–93% of unseen background
+A brute-force target change on 3 host pairs drives 78% of the random–temporal gap
+Flow-level confidence intervals are far narrower than host-pair ones
+A live flow-by-flow check exposed an NFStream flow-export defect

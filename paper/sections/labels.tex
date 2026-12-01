@@ -1,18 +1,25 @@
 \section{Check 1: Labels}\label{sec:labels}
 
-\emph{What the benchmark hides.} Each CIC-IoT2023 capture is named after one attack, and all its flows are commonly labeled with that name; but the captures were recorded on a network of active IoT devices, so the attack is only part of the traffic. We call the Benign flows inside an attack capture \emph{background}. Garcia and Valeros predict that models trained with one label per PCAP ``may learn to detect operating system benign traffic as malicious'' (Sec.~3.2)~\cite{garcia2023labeling}; we measure this on traffic the model never saw.
+\subsection{What the benchmark hides}
+Each CIC-IoT2023 capture is named after one attack, and all flows in a capture are commonly labeled with that name. However, the captures were recorded on a network of active IoT devices, so the attack is only part of the traffic. We call the Benign flows inside an attack capture \emph{background}. Garcia and Valeros predict that models trained with one label per pcap file ``may learn to detect operating system benign traffic as malicious'' (Sec.~3.2)~\cite{garcia2023labeling}. We measure this effect on traffic that the model has never seen.
 
-\emph{Evidence labels.} We identified the attackers and victims in every attack capture from the packets themselves (Table~\ref{tab:background}): HTTP payloads against the DVWA (Damn Vulnerable Web Application) test site for the web attacks, destination ports and their timing for brute force, top talkers for the floods, Mirai and the port scan, and ARP replies for MITM-ARP. A flow is labeled as an attack only if (i) one endpoint is a confirmed attacker and the other a victim, on the attack's port where known, or (ii) for ARP spoofing, its first packet was sent from or to the attacker's MAC address and the attacker's own IP is not an endpoint, i.e.\ it is a victim's traffic relayed through the attacker. Every other flow is Benign.
+\subsection{Evidence labels}
+We identified the attackers and the victims in every attack capture from the packets themselves (Table~\ref{tab:background}). For the web attacks we used the HTTP payloads sent to the DVWA (Damn Vulnerable Web Application) test site. For brute force we used the destination ports and their timing. For the floods, Mirai and the port scan, we relied on the hosts that sent the most traffic, and for MITM-ARP we used the ARP replies. A flow is labeled as an attack in only two cases:
+\begin{enumerate}
+\item one endpoint is a confirmed attacker, the other is a victim and, where the attack's port is known, the flow uses that port; or
+\item for ARP spoofing, the flow's first packet was sent from or to the attacker's MAC address, and the attacker's own IP address is not an endpoint. Such a flow is a victim's traffic that is relayed through the attacker.
+\end{enumerate}
+Every other flow is labeled Benign. We call these labels \emph{evidence labels}, and the labels taken from the capture names \emph{file-name labels}.
 
 \begin{table}[t]
 \centering
-\caption{Background share (Benign flows under evidence labels) of each attack capture, and the evidence that confirmed the attacker. Addresses are last octets in 192.168.137.0/24.}
+\caption{Background share of each attack capture (share of flows that are Benign under the original evidence labels), and the evidence that confirmed the attacker. CmdInj: CommandInjection; SQLi: SqlInjection. Addresses are given as the last octet within 192.168.137.0/24.}
 \label{tab:background}
 \footnotesize
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{lrr>{\raggedright\arraybackslash}p{3.85cm}}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrr>{\raggedright\arraybackslash}p{0.5\linewidth}}
 \toprule
-Capture & Flows & Backgr. & Attacker evidence \\
+Capture & Flows & Background & Attacker evidence \\
 \midrule
 XSS          &   4,992 & 98.5\% & \texttt{<script>} from .147 \\
 CmdInj       &   5,639 & 98.3\% & DVWA \texttt{exec} page from .147 \\
@@ -27,21 +34,25 @@ DDoS-SYN     & 511,936 &  0.1\% & 6 sources to .245:4070 \\
 \end{tabular}
 \end{table}
 
-\emph{Background share.} Background makes up 90.9--98.5\% of the flows in six of the nine attack captures (web, brute force, MITM-ARP, Mirai) (Table~\ref{tab:background}); overall, file-name and evidence labels differ for 13.4\% of the 857,206 flows.
+\subsection{Background share}
+Background makes up 90.9--98.5\% of the flows in six of the nine attack captures: the three web attacks, brute force, MITM-ARP and Mirai (Table~\ref{tab:background}). Across all 857,206 flows, file-name and evidence labels disagree on 13.4\%.
 
-\emph{The cost of file-name labels on unseen traffic.} We trained the same tree on file-name labels and on evidence labels and measured the Benign FPR. Within a split this is partly circular: the file-label tree is tested on the later background of captures whose earlier background it learned under the capture's name. We therefore also train on nine captures and test on the tenth (leave one capture out, LOCO; Table~\ref{tab:filelabel}). On a held-out attack capture, the file-label tree flags 71--88\% of the background flows, against 0.5--5.4\% for the tree trained on evidence labels, and more in each of the nine captures. (Holding out the single Benign capture leaves the file-label tree no Benign training flow.) Within the temporal split, most of its false positives (89\%) are background inside attack captures. Scored against file-name labels, the two trees swap places, because correct Benign verdicts in attack captures then count as misses. The random split gives the same pattern.
+\subsection{The cost of file-name labels on unseen traffic}
+We trained the same tree once on file-name labels and once on evidence labels, and measured the Benign FPR of each. We call the two resulting models the \emph{file-label tree} and the \emph{evidence-label tree}. Within a single split this comparison is partly circular. In each attack capture, the file-label tree learns the earlier background under the capture's name and is then tested on the later background. We therefore also trained on nine captures and tested on the tenth, a procedure we call leave-one-capture-out (LOCO; Table~\ref{tab:filelabel}).
+
+On a held-out attack capture, the file-label tree flags 71--88\% of the background flows. The evidence-label tree flags 0.5--5.4\%, and flags fewer background flows than the file-label tree in each of the nine captures (two-sided sign test, $p=0.004$). (When the single benign capture is held out, the file-label tree has no Benign training flows left.) Within the temporal split, most of the file-label tree's false positives (89\%) are background flows inside attack captures. When both trees are scored against file-name labels instead, the ranking reverses and the file-label tree appears better (Table~\ref{tab:filelabel}), because correct Benign verdicts on background flows then count as misses. The random split shows the same pattern.
 
 \begin{table}[t]
 \centering
-\caption{The tree trained on file-name labels (file) or on evidence (CIC-IoT2023) or Zeek (IoT-23) labels. Macro-F1 scored against file-name labels (as a file-label study would report) or against evidence/Zeek labels. Benign FPR on background in attack captures and on the benign capture(s). LOCO: range over held-out captures. CIC: CIC-IoT2023. --: not computed. Original labels (corrected values in the text). The two IoT-23 values 0.649 are 0.6486 (file) and 0.6487 (Zeek).}
+\caption{Deployed tree trained on file-name labels (file), evidence labels (CIC-IoT2023; evid.) or Zeek labels (IoT-23). Macro-F1 is scored against file-name labels, as a study using file-name labels would report it, or against evidence or Zeek labels. Benign FPR is given for background flows in attack captures and for the benign capture(s); (100\%): no Benign training flows are left when the benign capture is held out. LOCO: range over held-out captures. CIC: CIC-IoT2023. --: not computed. Values use the original labels; corrected values are given in the text. The two IoT-23 values of 0.649 are 0.6486 (file) and 0.6487 (Zeek).}
 \label{tab:filelabel}
 \footnotesize
-\setlength{\tabcolsep}{2.6pt}
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{lllcccc}
 \toprule
- & & Trained & \multicolumn{2}{c}{Macro-F1 vs.} & \multicolumn{2}{c}{Benign FPR} \\
+ & & Trained & \multicolumn{2}{c}{Macro-F1 against} & \multicolumn{2}{c}{Benign FPR} \\
 \cmidrule(lr){4-5}\cmidrule(lr){6-7}
-Data & Test & on & file & evid./Zeek & backgr. & benign capt. \\
+Data & Test & on & file & evidence/Zeek & background & benign capture \\
 \midrule
 CIC & temporal & file  & 0.537 & 0.396 & 86.1\% & 31.4\% \\
             & temporal & evid. & 0.409 & 0.725 & 4.8\% & 1.0\% \\
@@ -56,8 +67,45 @@ IoT-23      & temporal & file  & 0.649 & 0.169 & 99.97\% & 4.7\% \\
 \end{tabular}
 \end{table}
 
-\emph{Label audit.} Our first DDoS-SYN labeling missed a sixth source (.36) that joins after the first 300,000 packets; error analysis found it as 65,525 ``Benign'' flows predicted as DDoS-SYN, and we re-checked every flood victim over the whole trimmed file. Because this revision moved labels towards the model, we then audited the labels blind and in both directions. A fixed program rated 975 test flows, sampled per capture, label and model agreement, from their own packets, without seeing the label, the attacker list or the verdict; defects of the rater found in its first run were fixed (Section~\ref{sec:threats}). Of the 630 flows it could decide, 2 of 265 attack labels were wrong (UPnP requests of the SQLi attacker to a non-victim) and 22 of 365 Benign labels, all from the DoS-HTTP attacker flooding a third server (.174) missing from our victim list. Weighted by stratum size, this puts 4.3\% of the Benign-labeled test flows (the whole flood) and almost none of the attack-labeled ones in error. With at most 30 flows per stratum, a stratum without a found error can still hold up to 11--13\% errors, and the undecided flows, mostly short or without payload, lie mainly where label and model disagree; errors there cannot be ruled out. MITM-ARP is rated by the MAC relay that defines its label, so for it the audit checks only consistency. The abstract and tables keep the original labels, which understate the evidence-label tree: with both errors corrected, its Benign FPR is 1.3\% instead of 3.8\% and its macro-F1 0.729 instead of 0.725; file-label numbers move by at most 1.3 points.
+\subsection{Label audit}\label{sec:audit}
+Our first labeling of DDoS-SYN missed a sixth attack source (.36), which appears only after the first 300,000 packets. Error analysis revealed it through 65,525 ``Benign'' flows that the tree predicted as DDoS-SYN. We then re-checked every flood victim over the whole trimmed file. Because this revision moved the labels toward the model's predictions, we also performed a blind audit of both the attack and the Benign labels.
 
-\emph{Robustness test on IoT-23.} IoT-23 tests the result against labels that are not ours (the authors' Zeek labels). For file-name labels we map each malware family to its main behavior, e.g.\ Hide\&Seek to PortScan, Torii to C\&C and Mirai to DDoS; this mapping is our choice. The background share (Zeek label Benign) of the malware captures ranges from 5.5\% to 99.9\%. The benign-device captures are the out-of-capture test (Table~\ref{tab:filelabel}): under LOCO the file-label tree flags more of a held-out benign device's flows than the Zeek-label tree in each of the three captures. Generalization to an unseen capture is hard regardless of labels: the Zeek-label tree also flags 42--49\% of the background in two held-out malware captures. In-capture, the file-label tree flags nearly all background in every malware capture, which mainly shows that it learned each capture's name.
+A deterministic program rated 975 test flows using only their packets, without seeing the label, the list of attackers or the model's verdict. The flows were sampled in strata defined by capture, label and agreement between label and model. Four rules of the rater were changed after its first run (Section~\ref{sec:threats}). The rater reached a decision on 630 flows. Of these, 2 of 265 attack labels were wrong; they were Universal Plug and Play (UPnP) requests from the SQLi attacker to a host that was not a victim. In addition, 22 of 365 Benign labels were wrong; all came from the DoS-HTTP attacker flooding a third server (.174) that was missing from our list of victims. Weighted by stratum size, these results imply that 4.3\% of the Benign-labeled test flows (all of them from this flood) and almost none of the attack-labeled flows are mislabeled.
 
-\emph{The benchmark as distributed.} Every study that uses the released CSVs inherits file-name labels. The CSVs (mirror \texttt{bencorn/CIC-IoT-2023}) hold 39 packet-window features without address or timestamp, labeled only by the file name, with rows shuffled, so they cannot be relabeled from evidence. Even scored against file-name labels on a random split, a decision tree and a random forest on these CSVs reach macro-F1 0.75--0.80 but recall below 0.45 on BruteForce and Web, so the weak low-rate classes are not an artifact of our NFStream flows.
+The audit has limits. With at most 30 flows per stratum, a stratum in which no error was found can still have an error rate of up to 11--13\% when 26--30 of its flows were decided, and of up to 66\% when only two were. The flows on which the rater could not decide, mostly short or payload-free flows, lie mainly in the strata where label and model disagree, so errors there cannot be ruled out. For MITM-ARP, the rater uses the MAC relay that also defines the label, so for this class the audit checks only consistency. The abstract and the tables keep the original labels, which understate the performance of the evidence-label tree. With both errors corrected, its Benign FPR is 1.3\% instead of 3.8\%, and its macro-F1 is 0.729 instead of 0.725. The file-label tree's numbers change by at most 1.3 percentage points.
+
+\subsection{Robustness test on IoT-23}
+IoT-23 tests the result against labels that are not ours, namely the dataset authors' Zeek labels. To build file-name labels, we map each malware family to its main behavior, for example Hide\&Seek to PortScan, Torii to C\&C and Mirai to DDoS; this mapping is our choice. The background share (flows with the Zeek label Benign) of the malware captures ranges from 5.5\% to 99.9\%.
+
+The benign-device captures serve as the unseen test captures (Table~\ref{tab:filelabel}). Under LOCO, in each of the three benign-device captures, the file-label tree flags more of the held-out device's flows than the Zeek-label tree does. Generalizing to an unseen capture is hard regardless of the labels: the Zeek-label tree also flags 42--49\% of the background in two held-out malware captures. Within a capture, the file-label tree flags nearly all background in every malware capture, which mainly shows that it has learned each capture's name.
+
+\subsection{Other models}\label{sec:othermodels}
+To test whether the cost of file-name labels is specific to the deployed tree, we repeated the temporal and LOCO comparisons with the random forest and the histogram gradient boosting model of Section~\ref{sec:setup}. The data, splits and FPR definition are unchanged (Table~\ref{tab:filelabelmodels}). For every model, the file-label variant flags more background than the evidence- or Zeek-label variant in each of the 9 held-out CIC-IoT2023 attack captures and each of the 7 held-out IoT-23 malware captures. On the three held-out IoT-23 benign devices, it flags more in all three captures for the tree and the random forest, and in two of the three for gradient boosting. The cost of file-name labels is therefore not specific to the deployed tree.
+
+These runs used scikit-learn~1.8.0 instead of version~1.9.1, which was used for all other results. With version~1.8.0, the deployed tree reproduces Table~\ref{tab:filelabel} to within about one percentage point, with one exception: for the held-out IoT-23 benign device in capture 4-1, its file-label FPR is 66.0\% instead of 23.4\%. A single LOCO value of an unconstrained tree is therefore unstable, and we rely only on the direction and range of the differences.
+
+\begin{table}[t]
+\centering
+\caption{Check~1 with three models (scikit-learn~1.8.0). Benign FPR of the model trained on file-name labels (file) and on evidence labels (CIC-IoT2023) or Zeek labels (IoT-23). LOCO: range over held-out attack or malware captures and over held-out benign-device captures. Temporal: background in attack captures, temporal split.}
+\label{tab:filelabelmodels}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llcccccc}
+\toprule
+ & & \multicolumn{2}{c}{LOCO, attack captures} & \multicolumn{2}{c}{LOCO, benign devices} & \multicolumn{2}{c}{Temporal, background} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Data & Model & file & evid./Zeek & file & evid./Zeek & file & evid./Zeek \\
+\midrule
+CIC & decision tree & 71.5--88.9\% & 0.5--4.9\% & -- & -- & 86.1\% & 4.9\% \\
+    & random forest & 69.6--88.5\% & 0.2--2.9\% & -- & -- & 85.7\% & 4.7\% \\
+    & gradient boosting & 68.9--93.4\% & 0.7--13.9\% & -- & -- & 87.2\% & 8.7\% \\
+\midrule
+IoT-23 & decision tree & 9.4--99.95\% & 0--49.1\% & 43.9--66.0\% & 0--18.2\% & 99.97\% & 3.5\% \\
+       & random forest & 90.7--99.98\% & 0--47.9\% & 33.0--51.0\% & 0--13.9\% & 99.97\% & 3.4\% \\
+       & gradient boosting & 64.1--99.98\% & 0--49.4\% & 5.3--34.2\% & 0.6--15.5\% & 99.95\% & 3.5\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The benchmark as distributed}
+Every study that uses the released CSV files inherits file-name labels. The CSV files (obtained from the mirror \texttt{bencorn/CIC-IoT-2023}) contain 39 packet-window features without addresses or timestamps. Each row is labeled only by its file name, and the rows are shuffled, so the data cannot be relabeled from evidence. Even when scored against file-name labels on a random split, a decision tree and a random forest trained on these files reach a macro-F1 of only 0.75--0.80, with recall below 0.45 on BruteForce and Web. The weak results on the low-rate classes are therefore not an artifact of our NFStream flows.

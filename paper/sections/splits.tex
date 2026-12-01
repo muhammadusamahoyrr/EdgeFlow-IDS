@@ -1,25 +1,21 @@
 \section{Check 2: Splits}\label{sec:splits}
 
-\emph{What a random split hides.} Table~\ref{tab:perclass} gives per-class results on CIC-IoT2023. Macro-F1 is 0.867 under the random split and 0.725 under the temporal split. A paired bootstrap puts the difference at $+0.142$ [0.025, 0.287], and almost all of it is one class: BruteForce contributes 78\% of the summed per-class F1 difference. Without BruteForce the difference is $+0.036$. How certain these differences are depends on the unit that is resampled (Fig.~\ref{fig:gapunits}): flows of one host pair are not independent, and coarser units (attacker host, attacker device, capture) are fewer. The full gap excludes zero at every unit but attacker device; the gap without BruteForce excludes zero by host pair and attacker host but not by attacker device or capture. Compared capture by capture, the random split scores higher in 6 of the 9 captures where the scores differ, which is not significant (sign test $p=0.51$). The claim for CIC-IoT2023 is therefore narrow: a random split hides a change of target in one class; beyond it, the gap is small and not robust at the coarser units, which have little power (nine captures, mostly one attack class each).
+\subsection{What a random split hides}
+Table~\ref{tab:perclass} gives the per-class results on CIC-IoT2023. The macro-F1 is 0.867 under the random split and 0.725 under the temporal split. A paired host-pair bootstrap puts the difference at $+0.142$ [0.025, 0.287] (absent classes scored as 0), and almost all of it comes from one class: BruteForce contributes 78\% of the summed per-class F1 difference. Without BruteForce, the difference is $+0.036$.
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{gap_units.pdf}
-\caption{Random minus temporal macro-F1 on CIC-IoT2023 (deployed tree), with 95\% paired bootstrap CIs when whole host pairs, attacker hosts, attacker devices or captures are resampled. Macro-F1 is averaged over the classes present in each resample, since coarse resamples often miss a class.}
-\label{fig:gapunits}
-\end{figure}
+How certain these differences are depends on the unit that is resampled (Fig.~\ref{fig:gapunits}). Flows from one host pair are not independent, and coarser units are fewer in number. An \emph{attacker host} cluster holds all flows of one attacker IP address within its capture; an \emph{attacker device} cluster holds them across captures; a capture cluster holds a whole capture. The CI of the full gap excludes zero for every unit except the attacker device. The CI of the gap without BruteForce excludes zero when host pairs or attacker hosts are resampled, but not when attacker devices or captures are resampled. Compared capture by capture, the random split scores higher in 6 of the 9 captures where the scores differ, a proportion that is not significant (sign test, $p=0.51$). Our claim for CIC-IoT2023 is therefore narrow: a random split hides a change of target in one class. Beyond this class, the gap is small and not robust when coarser units are resampled; tests at these units have little statistical power (nine captures, mostly with one attack class each).
 
 \begin{table}[t]
 \centering
-\caption{Per-class results of the deployed tree on CIC-IoT2023. $n$ and pairs: temporal test flows and host pairs. Recall: temporal, with 95\% host-pair CI; none is given for one pair or for recall 1.000 in every pair, and intervals over at most six pairs are indicative only.}
+\caption{Per-class results of the deployed tree on CIC-IoT2023. $n$ and Pairs: number of temporal test flows and host pairs. Recall: temporal split, with a 95\% host-pair CI. No interval is given for a single pair or when recall is 1.000 in every pair; intervals over at most six pairs are indicative only.}
 \label{tab:perclass}
 \footnotesize
-\setlength{\tabcolsep}{3pt}
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{lrrcccl}
 \toprule
  & & & \multicolumn{2}{c}{F1} & \multicolumn{2}{c}{Temporal recall} \\
 \cmidrule(lr){4-5}\cmidrule(lr){6-7}
-Class & $n$ & Pairs & random & temp. & value & host-pair CI \\
+Class & $n$ & Pairs & random & temporal & value & host-pair CI \\
 \midrule
 Benign     &  52,993 & 3,424 & 0.992 & 0.974 & 0.962 & [0.901, 0.990] \\
 BruteForce &     605 &     3 & 0.988 & 0.100 & 0.053 & [0.000, 0.842] \\
@@ -35,21 +31,31 @@ Macro-F1   & 257,156 &       & 0.867 & 0.725 & & \\
 \end{tabular}
 \end{table}
 
-\emph{A change of attack target.} The brute-force capture shows what the gap is. Training holds only SSH flows from the attacker (.65) to one server on port 22. The test period holds the last 38 SSH flows of that pair and 567 RTSP flows to two cameras on port 554, whose pairs never appear in training. The RTSP flows guess stream paths, not passwords: each short connection sends one \texttt{DESCRIBE} of a path from a dictionary (\texttt{/video.cgi}, \texttt{/live/ch00\_1}, \ldots). The deployed tree detects 32 of the 38 SSH flows and none of the RTSP flows: its recall of 0.053 comes entirely from the SSH tail. A random split puts RTSP flows into training and hides that the model learned one service and method, not ``brute force''. This is a change of target and method within one capture session, not drift, and it rests on three host pairs; we treat it as a case study.
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.7\textwidth]{gap_units.pdf}
+\caption{Random minus temporal macro-F1 on CIC-IoT2023 (deployed tree), with 95\% paired bootstrap CIs when whole host pairs, attacker hosts, attacker devices or captures are resampled. Macro-F1 is averaged over the classes present in each resample, because coarse resamples often lack a class.}
+\label{fig:gapunits}
+\end{figure}
 
-\emph{Boundary-spanning connections.} A temporal cut by flow start does not cut connections: a long connection yields several flows (active timeout 120\,s). 36\% of the temporal test flows share a 5-tuple with a training flow of the same capture, i.e.\ continue a connection that started in training; we call these connections boundary-spanning. Removing them lowers macro-F1 from 0.725 to 0.604, mostly because Mirai is then left without test flows; over the other classes the change is small (0.700 to 0.690). All 10 Mirai test flows are such continuations, so the Mirai test score is not evidence of generalization.
+\subsection{A change of attack target}
+The brute-force capture shows where the gap comes from. The training period contains only Secure Shell (SSH) flows from the attacker (.65) to one server on port 22. The test period contains the last 38 SSH flows of that pair and 567 Real Time Streaming Protocol (RTSP) flows to two cameras on port 554; these camera pairs never appear in training. The RTSP flows guess stream paths, not passwords. Each short connection sends one \texttt{DESCRIBE} request for a path taken from a dictionary (\texttt{/video.cgi}, \texttt{/live/ch00\_1}, \ldots). The deployed tree detects 32 of the 38 SSH flows and none of the RTSP flows, so its recall of 0.053 comes entirely from the end of the SSH attack (random split: recall 1.00). A random split puts RTSP flows into the training set and thereby hides the fact that the model has learned one service and one method, not ``brute force'' in general. This is a change of target and method within one capture session, not drift. Because this finding rests on only three host pairs, we treat it as a case study.
 
-\emph{What flow features cannot see.} MITM-ARP reaches precision 0.01 and recall 0.16 on the temporal split. An ARP-spoofing flow is a victim's ordinary traffic relayed through the attacker, and the MAC address, the only distinguishing field, is not a model input.
+\subsection{Boundary-spanning connections}
+A temporal cut by flow start time does not separate connections cleanly, because a long connection yields several flows (the active timeout is 120\,s). Of the temporal test flows, 36\% share a 5-tuple with a training flow of the same capture; that is, they continue a connection that started in the training period. We call these connections \emph{boundary-spanning}. Removing them lowers the macro-F1 from 0.725 to 0.604, mostly because Mirai is then left without test flows. Over the other classes the change is small (0.700 to 0.690). All 10 Mirai test flows are such continuations, so the Mirai test score is not evidence that the model generalizes.
+
+\subsection{What flow features cannot see}\label{sec:mitm}
+MITM-ARP reaches a precision of 0.01 and a recall of 0.16 on the temporal split. An ARP-spoofing flow is a victim's ordinary traffic relayed through the attacker. The only field that distinguishes it is the MAC address, which is not a model input.
 
 \begin{table}[t]
 \centering
-\caption{IoT-23, deployed tree trained on Zeek labels. 95\% CIs from a flow-level and a host-pair bootstrap. Common: macro-F1 over the four classes present in both halves of both splits. Spanning: share of boundary-spanning test flows.}
+\caption{Results of the deployed tree trained on Zeek labels (IoT-23), with 95\% CIs from a flow-level and a host-pair bootstrap. Common: macro-F1 over the four classes present in both halves of both splits. Spanning: share of boundary-spanning test flows.}
 \label{tab:iot23split}
 \footnotesize
-\setlength{\tabcolsep}{2.5pt}
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{lccccc}
 \toprule
-Split & Macro-F1 & Flow CI & Host-pair CI & Common & Spanning \\
+Split & Macro-F1 & Flow-level CI & Host-pair CI & Common & Spanning \\
 \midrule
 Temporal & 0.649 & [0.648, 0.650] & [0.613, 0.655] & 0.973 & 4.1\% \\
 Random   & 0.863 & [0.764, 0.923] & [0.638, 0.939] & 0.956 & 5.8\% \\
@@ -57,4 +63,7 @@ Random   & 0.863 & [0.764, 0.923] & [0.638, 0.939] & 0.956 & 5.8\% \\
 \end{tabular}
 \end{table}
 
-\emph{IoT-23: the gap does not replicate.} On IoT-23 the temporal macro-F1 is again lower than the random one (Table~\ref{tab:iot23split}), but because of missing classes: under the temporal split DDoS has no training flows and FileDownload no test flows, so both score 0 by construction. On the four classes present in both halves the temporal split scores slightly higher, but host pairs are near-singletons here, and with clusters by originating host or by capture the paired interval of the difference includes zero. Boundary-spanning flows concentrate in C\&C; removing them leaves the temporal score unchanged but lowers the random common-class macro-F1 from 0.956 to 0.918. We therefore do not claim that the CIC-IoT2023 gap replicates. What carries over is Check~2 (Table~\ref{tab:checklist}): class presence in both halves, per-class recall with host-pair counts, cluster-unit sensitivity and the boundary-spanning share.
+\subsection{IoT-23: the gap does not replicate}
+On IoT-23, the temporal macro-F1 is again lower than the random one (Table~\ref{tab:iot23split}), but for a different reason: classes are missing. Under the temporal split, DDoS has no training flows and FileDownload has no test flows, so both classes score 0 by construction. On the four classes that are present in both halves, the temporal split scores slightly higher. However, many host pairs here contain only a single test flow, and when flows are clustered by originating host or by capture instead, the paired interval of the difference includes zero. Boundary-spanning flows are concentrated in the C\&C class. Removing them leaves the temporal score unchanged but lowers the random common-class macro-F1 from 0.956 to 0.918.
+
+We therefore do not claim that the CIC-IoT2023 gap replicates on IoT-23. What carries over is the procedure of Check~2 (Table~\ref{tab:checklist}): verify that every class is present in both halves, report per-class recall with host-pair counts, test the sensitivity to the cluster unit, and measure the share of boundary-spanning flows.
